@@ -99,10 +99,14 @@ Los manifiestos YAML se ubican en la carpeta `k8s/` y están organizados para un
 # 1. Crear el namespace
 kubectl apply -f k8s/namespace.yaml
 
-# 2. Desplegar los secretos y configuración
+# 2. Crear el Secret reservas-secrets en este namespace con las claves
+#    mysql-password, mysql-root-password y jwt-secret.
+#    Usa valores propios y no guardes el Secret ni sus valores en Git.
+
+# 3. Desde la raíz del repositorio, desplegar ConfigMaps, MySQL y backend
 kubectl apply -k .
 
-# 3. Verificar pods y servicios en ejecución
+# 4. Verificar pods y servicios en ejecución
 kubectl get pods -n reservas-hoteleras
 kubectl get svc -n reservas-hoteleras
 ```

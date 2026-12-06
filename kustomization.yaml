@@ -15,5 +15,5 @@ configMapGenerator:
       - frontend-url=https://reservas-hoteleras.vercel.app
 images:
   - name: reservas-hoteleras-backend
-    newName: ghcr.io/anduar0109vk-del/reservas_hoteleras-backend
+    newName: angel0109vk/reservas-hoteleras-backend
     newTag: latest

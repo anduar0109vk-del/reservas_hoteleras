@@ -846,11 +846,11 @@ Para producción se introduce el servidor web **Caddy** como proxy inverso de ú
 
 ### 10.4. Despliegue y Orquestación con Kubernetes (K8s)
 
-Para entornos empresariales de alta disponibilidad, se elaboraron los manifiestos declarativos de Kubernetes ubicados en el directorio `k8s/`:
+Se elaboraron manifiestos declarativos de Kubernetes en `k8s/`, con la configuración de Kustomize en la raíz del repositorio:
 - **`namespace.yaml`:** Aislamiento lógico del entorno bajo el espacio de nombres `reservas-hoteleras`.
-- **`mysql.yaml`:** Despliegue del motor de base de datos con `PersistentVolumeClaim (PVC)` de 10Gi, `Secret` para contraseñas y `Service` tipo `ClusterIP`.
+- **`mysql.yaml`:** Despliegue del motor de base de datos con `PersistentVolumeClaim (PVC)` de 8Gi, `Secret` para contraseñas y `Service` tipo `ClusterIP`.
 - **`backend.yaml`:** Despliegue (`Deployment`) con políticas de autorrecuperación mediante sondas de vitalidad (*livenessProbe*) y disponibilidad (*readinessProbe*), con configuración inyectada desde `ConfigMap` y `Secret`.
-- **`kustomization.yaml`:** Gestión centralizada de recursos para despliegue automatizado con `kubectl apply -k k8s/`.
+- **`kustomization.yaml` (raíz):** Generación de `ConfigMap` desde el esquema SQL y gestión centralizada de recursos; el despliegue se ejecuta desde la raíz con `kubectl apply -k .`.
 
 ---
 
