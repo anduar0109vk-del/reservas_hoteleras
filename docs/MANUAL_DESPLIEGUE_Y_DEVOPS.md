@@ -159,25 +159,48 @@ El proyecto incluye 4 configuraciones de pipeline listas para producción:
 
 ### 7.1. Publicación de imágenes en Docker Hub
 
-El workflow `dockerhub-publish.yml` publica la imagen del backend al crear una etiqueta `v*`. Para habilitarlo, configura en **GitHub → Settings → Secrets and variables → Actions**:
+El workflow `dockerhub-publish.yml` construye y publica la imagen del backend en cada push a `master` o `main`, al crear una etiqueta `v*` y al ejecutarse manualmente desde GitHub Actions. Los pushes de rama publican la etiqueta `latest`; una etiqueta de versión publica ambas etiquetas (`vX.Y.Z` y `latest`). El workflow queda omitido hasta que se configure la variable de repositorio `DOCKERHUB_IMAGE`.
 
-- `DOCKERHUB_USERNAME`: usuario de Docker Hub.
-- `DOCKERHUB_TOKEN`: Access Token de Docker Hub (no la contraseña de la cuenta).
+#### Preparación de la cuenta y credenciales
 
-El repositorio destino de la imagen se configura con `DOCKERHUB_IMAGE` (variable de Actions, por ejemplo `usuario/reservas-hoteleras-backend`). Sin estos valores, no se publicará ninguna imagen. La publicación de la imagen no es requisito para que Render construya el Dockerfile desde GitHub.
+1. Crea una cuenta en [Docker Hub](https://hub.docker.com/) e inicia sesión.
+2. Crea un repositorio público llamado `reservas-hoteleras-backend` (o el nombre elegido).
+3. En Docker Hub, abre **Account Settings → Personal access tokens**, genera un token con permiso de lectura y escritura, y guárdalo. No uses la contraseña de la cuenta.
+4. En GitHub, abre **Settings → Secrets and variables → Actions** y crea:
+   - El secret `DOCKERHUB_USERNAME` con tu usuario de Docker Hub.
+   - El secret `DOCKERHUB_TOKEN` con el token recién generado.
+   - La variable `DOCKERHUB_IMAGE` con el destino completo, por ejemplo `tu-usuario/reservas-hoteleras-backend`.
+5. No escribas el token en el repositorio, archivos `.env`, commits ni mensajes. Si el secret no existe, el inicio de sesión del workflow fallará; si falta la variable de imagen, el job de publicación se omitirá.
+
+Para verificar la publicación, consulta la ejecución del workflow en **Actions** y confirma en Docker Hub que el repositorio contiene la etiqueta esperada. Una ejecución correcta de CI o la existencia del workflow no prueban por sí solas que se haya publicado una imagen.
+
+#### Despliegue de producción consumiendo Docker Hub
+
+Completa `.env.production` a partir de `.env.production.example`, reemplazando el namespace de ejemplo, la etiqueta y los secretos de producción. Desde el servidor que ejecutará Docker Compose:
+
+```bash
+docker compose --file docker-compose.prod.yml --env-file .env.production pull backend
+docker compose --file docker-compose.prod.yml --env-file .env.production up -d
+docker compose --file docker-compose.prod.yml --env-file .env.production ps
+```
+
+El servicio de backend usa la imagen indicada por `DOCKERHUB_IMAGE` y `DOCKERHUB_TAG` (`latest` por defecto); `pull_policy: always` comprueba la imagen remota en cada despliegue. Para un despliegue reproducible, fija `DOCKERHUB_TAG` a una versión publicada, por ejemplo `v1.0.0`, en lugar de `latest`. La imagen del backend se ejecuta como usuario no root. La base de datos y el proxy Caddy siguen siendo gestionados por Docker Compose.
 
 ### 7.2. Monitoreo de despliegue
 
-- **Render:** revisa Events y Logs del servicio, su estado, el resultado del health check y las métricas de CPU/memoria. En el plan Free el servicio puede suspenderse por inactividad y tardar en despertar.
-- **Salud de la API:** `GET /actuator/health` es el health check configurado en `render.yaml`; `GET /` informa el estado general del servicio.
-- **Vercel:** revisa Deployments y Runtime Logs del proyecto frontend. Comprueba que `VITE_API_BASE_URL` apunte a la URL pública vigente del backend.
-- **GitHub Actions:** la ejecución `Validacion del proyecto` debe completar backend, frontend, Selenium y validación/build de contenedores. Los informes JUnit quedan como artifacts de la ejecución.
+- **Disponibilidad de la API:** configura un monitor externo (por ejemplo, UptimeRobot) para consultar `GET /` cada 5 minutos y enviar una alerta por correo después de dos fallos consecutivos. El endpoint responde con el estado del servicio y la ruta de salud; `GET /actuator/health` también está disponible para comprobar el estado de Spring Boot.
+- **Render:** después de cada despliegue y al menos semanalmente, revisa Events, Logs, estado, health check y gráficos de CPU/memoria. Como umbral preventivo, investiga CPU o memoria por encima de 80% durante 10 minutos; si supera 90% durante 5 minutos, prioriza mitigación o escalamiento. Considera el despertar en frío del plan Free al interpretar latencia y disponibilidad.
+- **Frontend:** revisa Deployments y Runtime Logs de Vercel después de cada publicación; confirma que `VITE_API_BASE_URL` apunte al backend vigente.
+- **CI/CD:** revisa que `Validacion del proyecto` complete backend, frontend, Selenium y validación de Compose. Conserva los artifacts JUnit y enlaces a las ejecuciones; una CI verde no sustituye la verificación de disponibilidad del servicio desplegado.
+- **Registro de evidencias:** por release anota fecha, commit/tag, resultado CI, URL y respuesta del health check, estado del monitor, incidencias observadas y acción tomada. Los umbrales anteriores son objetivos de operación, no métricas ya medidas; completa el registro con datos reales.
 
 ### 7.3. Mantenimiento y copias de seguridad
 
 La base de datos MySQL administrada remotamente no queda respaldada por los volúmenes de Docker local. Configura una tarea diaria en el sistema operativo de un equipo o servidor que tenga acceso de red al host MySQL; ejecuta `scripts/backup-mysql.ps1` y conserva copias cifradas fuera del equipo. El script toma host, puerto, base de datos y usuario desde variables de entorno y solicita la contraseña sin mostrarla. La carpeta `backups/` está excluida de Git.
 
 Antes de activar una tarea automática, exporta manualmente una copia y prueba su restauración en una base de datos de prueba. Define retención (por ejemplo, 14 copias diarias y 8 semanales), verifica periódicamente que los archivos no estén vacíos y documenta quién tiene acceso. No guardes credenciales dentro del repositorio ni en el Programador de tareas; usa el almacén de credenciales del equipo o un gestor de secretos. Para Docker Compose local, `docker compose logs --since 24h backend` ayuda a revisar errores; programa también la actualización de imágenes base y dependencias.
+
+Registra cada copia con fecha, tamaño, resultado y ubicación; cada prueba de restauración debe indicar la copia usada, el esquema aislado, las comprobaciones realizadas y el responsable. No declares una política de backup como operativa hasta tener una copia real verificada y una restauración exitosa documentada.
 
 ### 7.4. Prueba y recuperación
 

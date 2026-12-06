@@ -114,5 +114,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validar Docker Compose
         run: docker compose --env-file .env.example config --quiet
+      - name: Validar Compose de producción con imagen Docker Hub
+        run: docker compose --file docker-compose.prod.yml --env-file .env.production.example config --quiet
       - name: Construir imágenes de contenedores
         run: docker compose --env-file .env.example build

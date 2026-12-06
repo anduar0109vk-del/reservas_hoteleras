@@ -795,11 +795,12 @@ RUN ./mvnw -q -DskipTests package
 FROM eclipse-temurin:25-jre
 WORKDIR /app
 
-# Copia exclusiva del artefacto compilado desde la etapa anterior
-COPY --from=build /workspace/target/*.jar app.jar
+# Copia del artefacto compilado con permisos para el usuario no privilegiado
+COPY --chown=10001:10001 --from=build /workspace/target/*.jar app.jar
 EXPOSE 39000
 
-# Usuario no root y punto de entrada
+# Ejecución sin privilegios de root
+USER 10001:10001
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
 ```
 

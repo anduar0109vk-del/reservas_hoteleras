@@ -19,9 +19,8 @@ services:
       retries: 12
 
   backend:
-    build:
-      context: .
-      dockerfile: Dockerfile
+    image: "${DOCKERHUB_IMAGE:?Set DOCKERHUB_IMAGE in .env.production}:${DOCKERHUB_TAG:-latest}"
+    pull_policy: always
     restart: unless-stopped
     depends_on:
       mysql:
